@@ -112,9 +112,10 @@
 
   .list {
     gap: clamp(12px, 1.17vw, 16px);
-    padding-top: 175px;
-    padding-bottom: 28px;
-    margin-top: -175px;
-    margin-bottom: -12px;
+    /* Horizontal padding + negative margin memberi ruang bagi popup preview
+       agar tidak terpotong (overflow-x) saat card di tepi kiri/kanan di-hover,
+       tanpa menggeser posisi kartu pertama/terakhir dari heading. */
+    padding: 175px clamp(28px, 5vw, 56px) 28px;
+    margin: -175px calc(clamp(28px, 5vw, 56px) * -1) -12px;
   }
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import Footer from "../../components/home/Footer/Footer";
 import HomeIcon from "../../components/home/HomeIcon";
@@ -6,11 +6,11 @@ import MovieCard from "../../components/home/MovieCard/MovieCard";
 import MovieDetailModal from "../../components/home/MovieDetailModal/MovieDetailModal";
 import Navbar from "../../components/home/Navbar/Navbar";
 import userIcon from "../../assets/icons/user-icon.png";
-import { CATALOG, getCatalogId, getMovieDetails } from "../../data/mockMovies";
+import useUserStore from "../../store/useUserStore";
+import { getMovies, getUsers, updateUser } from "../../services/api";
 import { useSavedMovies } from "../../hooks/useSavedMovies";
 import styles from "./ProfilePage.module.css";
 
-const PROFILE_STORAGE_KEY = "chill.profile.v1";
 const DEFAULT_PROFILE = {
   username: "William",
   email: "william1980@gmail.com",
@@ -18,93 +18,130 @@ const DEFAULT_PROFILE = {
   subscription: "inactive",
 };
 
-const readStoredProfile = () => {
-  try {
-    const storedProfile = localStorage.getItem(PROFILE_STORAGE_KEY);
-    if (!storedProfile) return { profile: DEFAULT_PROFILE, error: "" };
-
-    const parsedProfile = JSON.parse(storedProfile);
-    if (
-      typeof parsedProfile.username !== "string" ||
-      typeof parsedProfile.email !== "string"
-    ) {
-      return {
-        profile: DEFAULT_PROFILE,
-        error: "Data profil tersimpan tidak valid. Simpan profil untuk memperbaruinya.",
-      };
-    }
-
-    return {
-      profile: {
-        ...DEFAULT_PROFILE,
-        ...parsedProfile,
-        subscription: parsedProfile.subscription === "active" ? "active" : "inactive",
-      },
-      error: "",
-    };
-  } catch {
-    return {
-      profile: DEFAULT_PROFILE,
-      error: "Profil tidak dapat dimuat dari penyimpanan browser.",
-    };
-  }
-};
+const getCatalogId = (movie) =>
+  movie.catalogId ??
+  movie.title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 
 const ProfilePage = () => {
   const navigate = useNavigate();
-  const initialProfile = useMemo(() => readStoredProfile(), []);
-  const [profile, setProfile] = useState(initialProfile.profile);
-  const [username, setUsername] = useState(initialProfile.profile.username);
-  const [email, setEmail] = useState(initialProfile.profile.email);
-  const [avatar, setAvatar] = useState(initialProfile.profile.avatar || userIcon);
-  const [profileError, setProfileError] = useState(initialProfile.error);
+  const [profile, setProfile] = useState(DEFAULT_PROFILE);
+  const [username, setUsername] = useState(DEFAULT_PROFILE.username);
+  const [email, setEmail] = useState(DEFAULT_PROFILE.email);
+  const [avatar, setAvatar] = useState(DEFAULT_PROFILE.avatar);
+  const [password, setPassword] = useState("");
+  const [profileError, setProfileError] = useState("");
   const [profileNotice, setProfileNotice] = useState("");
-  const profileNoticeTimeout = useRef(null);
   const [selectedMovie, setSelectedMovie] = useState(null);
+  const [movies, setMovies] = useState([]);
+  const [apiError, setApiError] = useState("");
+  const [userError, setUserError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const { user: storeUser, loading: storeLoading, setUser: setStoreUser, fetchUser: fetchStoreUser } = useUserStore();
   const { savedIds, storageError, toggleSaved } = useSavedMovies();
   const savedIdSet = useMemo(() => new Set(savedIds), [savedIds]);
-  const savedMovies = CATALOG.filter((movie) => savedIdSet.has(getCatalogId(movie)));
+
+  useEffect(() => {
+    let mounted = true;
+    const fetchMovies = async () => {
+      try {
+        const response = await getMovies();
+        if (mounted) {
+          setMovies(response.data || []);
+          setApiError("");
+        }
+      } catch (error) {
+        if (mounted) {
+          setApiError(error.message || "Gagal memuat data film.");
+        }
+      } finally {
+        if (mounted) {
+          setLoading(false);
+        }
+      }
+    };
+    fetchMovies();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    const fetchUser = async () => {
+      try {
+        await fetchStoreUser();
+        if (mounted) {
+          const user = storeUser;
+          if (user) {
+            setProfile({
+              username: user.username || DEFAULT_PROFILE.username,
+              email: user.email || DEFAULT_PROFILE.email,
+              avatar: user.avatar || DEFAULT_PROFILE.avatar,
+              subscription: user.subscription || DEFAULT_PROFILE.subscription,
+            });
+            setUsername(user.username || DEFAULT_PROFILE.username);
+            setEmail(user.email || DEFAULT_PROFILE.email);
+            setAvatar(user.avatar || DEFAULT_PROFILE.avatar);
+          }
+          setUserError("");
+        }
+      } catch (error) {
+        if (mounted) {
+          setUserError(error.message || "Gagal memuat data profil.");
+        }
+      } finally {
+        if (mounted) {
+          setLoading(false);
+        }
+      }
+    };
+    fetchUser();
+    return () => {
+      mounted = false;
+    };
+  }, [storeUser, fetchStoreUser]);
+
+  const savedMovies = movies.filter((movie) =>
+    savedIdSet.has(getCatalogId(movie))
+  );
   const isSubscribed = profile.subscription === "active";
 
   const showProfileNotice = (message) => {
-    if (profileNoticeTimeout.current !== null) {
-      window.clearTimeout(profileNoticeTimeout.current);
-    }
-
     setProfileNotice(message);
-    profileNoticeTimeout.current = window.setTimeout(() => {
+    setTimeout(() => {
       setProfileNotice("");
-      profileNoticeTimeout.current = null;
     }, 3000);
   };
 
-  useEffect(
-    () => () => {
-      if (profileNoticeTimeout.current !== null) {
-        window.clearTimeout(profileNoticeTimeout.current);
-      }
-    },
-    [],
-  );
-
-  const handleSaveProfile = (event) => {
+  const handleSaveProfile = async (event) => {
     event.preventDefault();
     const updatedProfile = {
       ...profile,
       username: username.trim(),
       email: email.trim(),
       avatar,
+      ...(password ? { password } : {}),
     };
 
     try {
-      localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(updatedProfile));
-      setProfile(updatedProfile);
-      setUsername(updatedProfile.username);
-      setEmail(updatedProfile.email);
-      setProfileError("");
-      showProfileNotice("Profil berhasil disimpan.");
-    } catch {
-      setProfileError("Profil gagal disimpan. Periksa ruang penyimpanan browser.");
+      const users = await getUsers();
+      if (users.data && users.data.length > 0) {
+        const userId = users.data[0].id;
+        await updateUser(userId, updatedProfile);
+        setProfile(updatedProfile);
+        setUsername(updatedProfile.username);
+        setEmail(updatedProfile.email);
+        setStoreUser(updatedProfile);
+        setProfileError("");
+        showProfileNotice("Profil berhasil disimpan.");
+      } else {
+        setProfileError("Data pengguna tidak ditemukan.");
+      }
+    } catch (error) {
+      setProfileError("Profil gagal disimpan.");
       setProfileNotice("");
     }
   };
@@ -137,21 +174,40 @@ const ProfilePage = () => {
     reader.readAsDataURL(file);
   };
 
-  const handleSubscribeDemo = () => {
+  const handleSubscribeDemo = async () => {
     const updatedProfile = { ...profile, subscription: "active" };
+
     try {
-      localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(updatedProfile));
-      setProfile(updatedProfile);
-      setProfileError("");
-      showProfileNotice("Mode demo: status premium diperbarui tanpa transaksi.");
-    } catch {
+      const users = await getUsers();
+      if (users.data && users.data.length > 0) {
+        const userId = users.data[0].id;
+        await updateUser(userId, updatedProfile);
+        setProfile(updatedProfile);
+        setStoreUser(updatedProfile);
+        setProfileError("");
+        showProfileNotice("Mode demo: status premium diperbarui tanpa transaksi.");
+      } else {
+        setProfileError("Data pengguna tidak ditemukan.");
+      }
+    } catch (error) {
       setProfileError("Status premium demo gagal disimpan.");
       setProfileNotice("");
     }
   };
 
   const handleCloseDetails = useCallback(() => setSelectedMovie(null), []);
-  const handleShowDetails = useCallback((movie) => setSelectedMovie(getMovieDetails(movie)), []);
+  const handleShowDetails = useCallback((movie) => {
+    setSelectedMovie({
+      ...movie,
+      id: getCatalogId(movie),
+      releaseYear: movie.releaseYear ?? "2023",
+      description:
+        movie.description ??
+        `Nikmati ${movie.title}, salah satu film pilihan yang tersedia di katalog CHILL.`,
+      cast: movie.cast ?? "Informasi pemeran belum tersedia",
+      filmmaker: movie.filmmaker ?? "Informasi pembuat belum tersedia",
+    });
+  }, []);
   const handleToggleSaved = useCallback((movie) => toggleSaved(movie.id), [toggleSaved]);
   const profileItems = [
     { label: "Profil Saya", icon: "user", onSelect: () => navigate("/profile") },
@@ -174,13 +230,18 @@ const ProfilePage = () => {
         ]}
         profileItems={profileItems}
       />
-      <main className={styles.main}>
-        <h1 className={styles.pageTitle}>Profil Saya</h1>
-        {(profileError || storageError) && (
-          <p className={styles.errorMessage} role="alert">
-            {profileError || storageError}
-          </p>
-        )}
+      {loading || storeLoading ? (
+        <main className={styles.main}>
+          <p>Memuat data...</p>
+        </main>
+      ) : (
+        <main className={styles.main}>
+          <h1 className={styles.pageTitle}>Profil Saya</h1>
+          {(profileError || storageError || apiError || userError) && (
+            <p className={styles.errorMessage} role="alert">
+              {profileError || storageError || apiError || userError}
+            </p>
+          )}
         {profileNotice && (
           <p className={styles.successMessage} role="status">
             {profileNotice}
@@ -235,16 +296,16 @@ const ProfilePage = () => {
               <span>Kata Sandi</span>
               <input
                 type="password"
-                value=""
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
                 placeholder="••••••••"
-                readOnly
-                aria-describedby="password-note"
+                autoComplete="current-password"
               />
               <span className={styles.editIcon} aria-hidden="true">
                 <HomeIcon name="edit" size={16} />
               </span>
               <small className={styles.visuallyHidden} id="password-note">
-                Kata sandi tidak dapat diubah dari halaman demo ini.
+                Kata sandi akan diperbarui jika diisi.
               </small>
             </label>
             <button className={styles.saveButton} type="submit">
@@ -319,11 +380,13 @@ const ProfilePage = () => {
             )}
           </section>
         </div>
-      </main>
+        </main>
+      )}
       <Footer />
       {selectedMovie && (
         <MovieDetailModal
           movie={selectedMovie}
+          movies={movies}
           isSaved={savedIdSet.has(getCatalogId(selectedMovie))}
           savingDisabled={Boolean(storageError)}
           storageError={storageError}

@@ -16,6 +16,31 @@
   font-size: 13px;
 }
 
+.loadingCenter {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 60vh;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.emptyState {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 60vh;
+  flex-direction: column;
+  gap: 12px;
+  text-align: center;
+  color: #888;
+}
+
+.emptyMessage {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
 @media (min-width: 768px) {
   .rows {
     padding-top: 30px;

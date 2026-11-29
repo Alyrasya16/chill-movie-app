@@ -4,6 +4,7 @@ import logoIcon from "../../../assets/icons/logo.png"
 import logoText from "../../../assets/icons/logo-text.png"
 import userIcon from "../../../assets/icons/user-icon.png"
 import HomeIcon from "../HomeIcon"
+import useUserStore from "../../../store/useUserStore"
 import styles from "./Navbar.module.css"
 
 const defaultNavigationItems = [
@@ -17,6 +18,7 @@ const Navbar = ({
   profileItems,
   homePath = "/home",
 }) => {
+  const { user } = useUserStore()
   const [isOpen, setIsOpen] = useState(false)
   const menuRef = useRef(null)
   const { pathname } = useLocation()
@@ -78,7 +80,7 @@ const Navbar = ({
           aria-haspopup="menu"
           onClick={() => setIsOpen((open) => !open)}
         >
-          <img className={styles.avatar} src={userIcon} alt="" />
+          <img className={styles.avatar} src={user?.avatar ?? userIcon} alt="" />
           <HomeIcon name="chevronDown" className={`${styles.chevron} ${isOpen ? styles.rotated : ""}`} />
         </button>
         {isOpen && (

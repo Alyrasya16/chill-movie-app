@@ -14,6 +14,24 @@ const MovieCard = ({
   const isGrid = variant === "grid"
   const [playMessage, setPlayMessage] = useState("")
 
+  // Normalisasi badge: dukung both badges (array) dan badge (string lama)
+  const rawBadges = movie.badges ?? (movie.badge ? [movie.badge] : [])
+  const badges = Array.isArray(rawBadges) ? rawBadges : [rawBadges]
+
+  // Kumpulkan kandidat badge dan batasi maksimal 2 badge per card
+  // Prioritas: Top 10 → Premium → badge reguler lainnya
+  const badgeCandidates = []
+  if (badges.includes("Top 10")) badgeCandidates.push({ type: "top10", label: "Top 10" })
+  if (movie.isPremium) badgeCandidates.push({ type: "premium", label: "Premium" })
+  badges.filter((badge) => badge !== "Top 10").forEach((badge) =>
+    badgeCandidates.push({ type: "regular", label: badge })
+  )
+  const visibleBadges = badgeCandidates.slice(0, 2)
+
+  const showTop10 = visibleBadges.some((b) => b.type === "top10")
+  const showPremium = visibleBadges.some((b) => b.type === "premium")
+  const regularBadges = visibleBadges.filter((b) => b.type === "regular")
+
   return (
     <article
       className={`${styles.card} ${isLandscape ? styles.landscape : isGrid ? styles.grid : styles.portrait}`}
@@ -26,7 +44,12 @@ const MovieCard = ({
         disabled={!onShowDetails}
       >
         {movie.image ? (
-          <img className={styles.poster} src={movie.image} alt="" loading="lazy" />
+          <img
+            className={styles.poster}
+            src={isLandscape ? movie.previewImage ?? movie.image : movie.image}
+            alt=""
+            loading="lazy"
+          />
         ) : (
           <span className={styles.posterFallback} aria-hidden="true">
             <span>THE</span>
@@ -35,27 +58,32 @@ const MovieCard = ({
         )}
         <span className={styles.shade} />
       </button>
-      {(movie.isPremium || (movie.badge && movie.badge !== "Top 10")) && (
-        <div className={styles.badgeGroup}>
-          {movie.isPremium && (
-            <span className={styles.premiumBadge} aria-label="Konten Premium">
-              Premium
+      {visibleBadges.length > 0 && (
+        <>
+          {showTop10 && (
+            <span className={`${styles.badge} ${styles.topBadge}`}>
+              <span className={styles.topBadgeText}>
+                <span>Top</span>
+                <strong>10</strong>
+              </span>
             </span>
           )}
-          {movie.badge && movie.badge !== "Top 10" && (
-            <span className={`${styles.badge} ${styles.episodeBadge}`}>
-              {movie.badge}
-            </span>
-          )}
-        </div>
-      )}
-      {movie.badge === "Top 10" && (
-        <span className={`${styles.badge} ${styles.topBadge}`}>
-          <span className={styles.topBadgeText}>
-            <span>Top</span>
-            <strong>10</strong>
-          </span>
-        </span>
+          <div className={styles.badgeGroup}>
+            {showPremium && (
+              <span className={styles.premiumBadge} aria-label="Konten Premium">
+                Premium
+              </span>
+            )}
+            {regularBadges.map((badge, i) => (
+              <span
+                key={i}
+                className={`${styles.badge} ${styles.episodeBadge}`}
+              >
+                {badge.label}
+              </span>
+            ))}
+          </div>
+        </>
       )}
       {isLandscape ? (
         <div className={styles.landscapeDetails}>

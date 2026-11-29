@@ -1,6 +1,12 @@
 import { useRef } from "react"
-import { getCatalogId } from "../../../data/mockMovies"
 import { Link } from "react-router"
+
+const getCatalogId = (movie) =>
+  movie.catalogId ??
+  movie.title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 import MovieCard from "../MovieCard/MovieCard"
 import HomeIcon from "../HomeIcon"
 import styles from "./MovieRow.module.css"

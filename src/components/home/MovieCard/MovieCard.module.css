@@ -130,14 +130,14 @@
   right: clamp(5px, 4cqi, 14px);
   left: auto;
   display: flex;
-  width: clamp(18px, 19cqi, 38px);
-  height: clamp(36px, 32cqi, 64px);
+  width: clamp(14px, 14cqi, 28px);
+  height: clamp(28px, 24cqi, 48px);
   align-items: center;
   justify-content: center;
-  padding: 0 0 clamp(6px, 5.5cqi, 11px);
+  padding: 0 0 clamp(4px, 4cqi, 8px);
   background: #b71f1d;
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 86%, 0 100%);
-  font-size: clamp(7px, 5cqi, 10px);
+  font-size: clamp(6px, 4cqi, 8px);
   text-align: center;
 }
 
@@ -150,7 +150,7 @@
 }
 
 .topBadgeText strong {
-  font-size: clamp(8px, 6.5cqi, 13px);
+  font-size: clamp(7px, 5cqi, 10px);
 }
 
 .landscapeDetails {
@@ -306,16 +306,12 @@
 
 @media (hover: hover) and (min-width: 768px) {
   .portrait:hover,
-  .grid:hover,
-  .portrait:focus-within,
-  .grid:focus-within {
+  .grid:hover {
     z-index: 6;
   }
 
   .portrait:hover .preview,
-  .grid:hover .preview,
-  .portrait:focus-within .preview,
-  .grid:focus-within .preview {
+  .grid:hover .preview {
     display: block;
   }
 

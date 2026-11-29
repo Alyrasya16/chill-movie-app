@@ -1,9 +1,18 @@
 .hero {
   position: relative;
   display: flex;
+  overflow: hidden;
   min-height: 225px;
   align-items: flex-end;
   padding: 24px 20px 34px;
+  background-color: #181a1c;
+  touch-action: pan-y;
+}
+
+.backdrop {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
   background-color: #181a1c;
   background-image:
     linear-gradient(0deg, #181a1c 0%, rgba(24, 26, 28, 0.68) 34%, rgba(24, 26, 28, 0.05) 100%),
@@ -13,10 +22,22 @@
   background-size: cover;
 }
 
+.backdropEntering {
+  animation: heroFadeIn 400ms ease both;
+}
+
+.backdropLeaving {
+  animation: heroFadeOut 400ms ease both;
+}
+
 .content {
   position: relative;
   z-index: 1;
   width: min(100%, 560px);
+}
+
+.contentEntering {
+  animation: heroFadeIn 400ms ease both;
 }
 
 .content h1 {
@@ -90,6 +111,7 @@
 
 .soundButton {
   position: absolute;
+  z-index: 2;
   right: clamp(14px, 5vw, 20px);
   bottom: clamp(28px, 9vw, 36px);
   display: grid;
@@ -110,11 +132,45 @@
   outline-offset: 3px;
 }
 
+.hero:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -4px;
+}
+
+@keyframes heroFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes heroFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdropEntering,
+  .backdropLeaving,
+  .contentEntering {
+    animation-duration: 1ms;
+  }
+}
+
 @media (min-width: 768px) {
   .hero {
     height: 587px;
     min-height: 587px;
     padding: 48px 5.55% 78px;
+  }
+
+  .backdrop {
     background-position: center 34%;
   }
 

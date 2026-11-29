@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import Footer from "../../components/home/Footer/Footer";
 import HeroBanner from "../../components/home/HeroBanner/HeroBanner";
@@ -7,25 +7,7 @@ import MovieCard from "../../components/home/MovieCard/MovieCard";
 import MovieDetailModal from "../../components/home/MovieDetailModal/MovieDetailModal";
 import MovieRow from "../../components/home/MovieRow/MovieRow";
 import Navbar from "../../components/home/Navbar/Navbar";
-import {
-  CATALOG,
-  FILM_CONTINUE_WATCHING,
-  FILM_HERO,
-  FILM_NEW_RELEASES,
-  FILM_PROMOTED,
-  FILM_TOP_RATING,
-  FILM_TRENDING,
-  GENRES,
-  SERIES_CONTINUE_WATCHING,
-  SERIES_HERO,
-  SERIES_NEW_RELEASES,
-  SERIES_PROMOTED,
-  SERIES_TOP_RATING,
-  SERIES_TRENDING,
-  filterMoviesByGenre,
-  getCatalogId,
-  getMovieDetails,
-} from "../../data/mockMovies";
+import { getMovies } from "../../services/api";
 import { useSavedMovies } from "../../hooks/useSavedMovies";
 import styles from "./CatalogPage.module.css";
 
@@ -35,35 +17,60 @@ const navigationItems = [
   { label: "Daftar Saya", href: "/my-list" },
 ];
 
-const asPremiumMovies = (movies) =>
-  movies.map((movie) => ({ ...movie, isPremium: true }));
+const GENRES = [
+  "Aksi",
+  "Anak-anak",
+  "Anime",
+  "Britania",
+  "Drama",
+  "Fantasi Ilmiah & Fantasi",
+  "Kejahatan",
+  "KDrama",
+  "Komedi",
+  "Petualangan",
+  "Perang",
+  "Romantis",
+  "Sains & Alam",
+  "Thriller",
+];
 
-const pageDetails = {
-  series: {
-    title: "Series",
-    hero: SERIES_HERO,
-    sections: [
-      { title: "Melanjutkan Tonton Series", movies: SERIES_CONTINUE_WATCHING, variant: "landscape" },
-      { title: "Series Persembahan Chill", movies: asPremiumMovies(SERIES_PROMOTED) },
-      { title: "Top Rating Series Hari ini", movies: SERIES_TOP_RATING },
-      { title: "Series Trending", movies: SERIES_TRENDING },
-      { title: "Rilis Baru", movies: SERIES_NEW_RELEASES },
-    ],
-  },
-  film: {
-    title: "Film",
-    hero: FILM_HERO,
-    sections: [
-      { title: "Melanjutkan Tonton Film", movies: FILM_CONTINUE_WATCHING, variant: "landscape" },
-      { title: "Film Persembahan Chill", movies: asPremiumMovies(FILM_PROMOTED) },
-      { title: "Top Rating Film Hari ini", movies: FILM_TOP_RATING },
-      { title: "Film Trending", movies: FILM_TRENDING },
-      { title: "Rilis Baru", movies: FILM_NEW_RELEASES },
-    ],
-  },
-  saved: {
-    title: "Daftar Saya",
-  },
+const GENRE_MATCHERS = {
+  Aksi: ["action"],
+  "Anak-anak": ["family", "animation"],
+  Anime: ["anime", "animation"],
+  Britania: ["britain", "british"],
+  Drama: ["drama"],
+  "Fantasi Ilmiah & Fantasi": ["sci-fi", "fantasy"],
+  Kejahatan: ["crime"],
+  KDrama: ["kdrama", "korea"],
+  Komedi: ["comedy"],
+  Petualangan: ["adventure"],
+  Perang: ["war"],
+  Romantis: ["romance"],
+  "Sains & Alam": ["science", "nature"],
+  Thriller: ["thriller"],
+  Misteri: ["mystery"],
+};
+
+const filterMoviesByGenre = (movies, genre) => {
+  if (!genre) return movies;
+  const matchers = GENRE_MATCHERS[genre] ?? [genre.toLowerCase()];
+  return movies.filter((movie) =>
+    movie.genres?.some((movieGenre) =>
+      matchers.some((matcher) => movieGenre.toLowerCase().includes(matcher))
+    )
+  );
+};
+
+const getCatalogId = (movie) => {
+  if (!movie || !movie.title) return "";
+  return (
+    movie.catalogId ??
+    movie.title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+  );
 };
 
 const CatalogPage = ({ type }) => {
@@ -71,27 +78,177 @@ const CatalogPage = ({ type }) => {
   const [selectedMovie, setSelectedMovie] = useState(null);
   const [selectedGenre, setSelectedGenre] = useState("");
   const [isGenreMenuOpen, setIsGenreMenuOpen] = useState(false);
+  const [movies, setMovies] = useState([]);
+  const [apiError, setApiError] = useState("");
+  const [loading, setLoading] = useState(true);
   const { savedIds, storageError, toggleSaved } = useSavedMovies();
   const savedIdSet = useMemo(() => new Set(savedIds), [savedIds]);
+
+  useEffect(() => {
+    let mounted = true;
+    const fetchMovies = async () => {
+      try {
+        const response = await getMovies();
+        if (mounted) {
+          setMovies(response.data || []);
+          setApiError("");
+        }
+      } catch (error) {
+        if (mounted) {
+          setApiError(error.message || "Gagal memuat data film.");
+        }
+      } finally {
+        if (mounted) {
+          setLoading(false);
+        }
+      }
+    };
+    fetchMovies();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const SERIES_IDS = useMemo(
+    () => new Set([
+      "alice-in-borderland",
+      "all-of-us-are-dead",
+      "blue-lock",
+      "duty-after-school",
+      "happiness",
+      "my-perfect-stranger",
+      "ted-lasso",
+      "baymax",
+      "my-hero-academia",
+    ]),
+    []
+  );
+
+  const catalogData = useMemo(() => {
+    if (!movies || movies.length === 0) {
+      return { CATALOG: [], SERIES: [], FILMS: [] };
+    }
+
+    const getCatalogType = (movie) =>
+      SERIES_IDS.has(getCatalogId(movie)) ? "series" : "film";
+
+    const catalogById = new Map();
+    movies.forEach((movie) => {
+      const id = getCatalogId(movie);
+      if (!catalogById.has(id)) {
+        catalogById.set(id, { ...movie, id, type: getCatalogType(movie) });
+      }
+    });
+
+    const CATALOG = Array.from(catalogById.values());
+    const SERIES = CATALOG.filter((m) => m.type === "series");
+    const FILMS = CATALOG.filter((m) => m.type === "film");
+
+    return { CATALOG, SERIES, FILMS };
+  }, [movies, SERIES_IDS]);
+
+  const { CATALOG = [], SERIES = [], FILMS = [] } = catalogData;
+
+  if (!loading && CATALOG.length === 0 && type !== "saved") {
+    return (
+      <div className={`${styles.catalogPage} ${type === "saved" ? styles.savedPage : ""}`}>
+        <Navbar
+          homePath="/home"
+          navigationItems={navigationItems}
+          profileItems={profileItems}
+        />
+        <main className={styles.main}>
+          <div className={styles.emptyState}>
+            <h2>Data Tidak Ditemukan</h2>
+            <p>
+              Tidak ada data {type === "film" ? "film" : "series"} yang tersedia.
+            </p>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  const asPremiumMovies = (movieList) =>
+    movieList.map((movie) => ({ ...movie, isPremium: true }));
+
+  const pageDetails = useMemo(() => {
+    return {
+      series: {
+        title: "Series",
+        slides: SERIES,
+        sections: [
+          {
+            title: "Melanjutkan Tonton Series",
+            movies: SERIES.slice(0, 8),
+            variant: "landscape",
+          },
+          { title: "Series Persembahan Chill", movies: asPremiumMovies(SERIES.slice(0, 8)) },
+          {
+            title: "Top Rating Series Hari ini",
+            movies: [...SERIES].sort(
+              (a, b) => Number(b.rating) - Number(a.rating)
+            ).slice(0, 8),
+          },
+          { title: "Series Trending", movies: SERIES.slice().reverse().slice(0, 8) },
+          {
+            title: "Rilis Baru",
+            movies: SERIES.filter(
+              (m) => m.type === "series"
+            ).slice(0, 8),
+          },
+        ],
+      },
+      film: {
+        title: "Film",
+        slides: FILMS,
+        sections: [
+          {
+            title: "Melanjutkan Tonton Film",
+            movies: FILMS.slice(0, 8),
+            variant: "landscape",
+          },
+          { title: "Film Persembahan Chill", movies: asPremiumMovies(FILMS.slice(0, 8)) },
+          {
+            title: "Top Rating Film Hari ini",
+            movies: [...FILMS].sort(
+              (a, b) => Number(b.rating) - Number(a.rating)
+            ).slice(0, 8),
+          },
+          { title: "Film Trending", movies: FILMS.slice().reverse().slice(0, 8) },
+          { title: "Rilis Baru", movies: FILMS.slice(0, 8) },
+        ],
+      },
+      saved: {
+        title: "Daftar Saya",
+      },
+    };
+  }, [SERIES, FILMS]);
+
   const page = pageDetails[type];
-  const featuredMovie =
+  const savedMovies =
     type === "saved"
-      ? null
-      : {
-          ...page.hero,
-          id: getCatalogId(page.hero),
-          catalogId: getCatalogId(page.hero),
-          image: page.hero.backdropImage,
-          previewImage: page.hero.backdropImage,
-          type,
-        };
-  const movies =
-    type === "saved" ? CATALOG.filter((movie) => savedIdSet.has(getCatalogId(movie))) : [];
+      ? CATALOG.filter((movie) => savedIdSet.has(getCatalogId(movie)))
+      : [];
   const hasSavedListError = type === "saved" && Boolean(storageError);
 
   const handleCloseDetails = useCallback(() => setSelectedMovie(null), []);
-  const handleShowDetails = useCallback((movie) => setSelectedMovie(getMovieDetails(movie)), []);
-  const handleToggleSaved = useCallback((movie) => toggleSaved(movie.id), [toggleSaved]);
+  const handleShowDetails = useCallback((movie) => {
+    setSelectedMovie({
+      ...movie,
+      id: getCatalogId(movie),
+      releaseYear: movie.releaseYear ?? "2023",
+      description:
+        movie.description ??
+        `Nikmati ${movie.title}, salah satu film pilihan yang tersedia di katalog CHILL.`,
+      cast: movie.cast ?? "Informasi pemeran belum tersedia",
+      filmmaker: movie.filmmaker ?? "Informasi pembuat belum tersedia",
+    });
+  }, []);
+  const handleToggleSaved = useCallback((movie) => toggleSaved(getCatalogId(movie)), [
+    toggleSaved,
+  ]);
   const profileItems = [
     { label: "Profil Saya", icon: "user", onSelect: () => navigate("/profile") },
     {
@@ -110,6 +267,24 @@ const CatalogPage = ({ type }) => {
           movies: filterMoviesByGenre(section.movies, selectedGenre),
         }))
       : [];
+
+  if (loading) {
+    return (
+      <div className={`${styles.catalogPage} ${type === "saved" ? styles.savedPage : ""}`}>
+        <Navbar
+          homePath="/home"
+          navigationItems={navigationItems}
+          profileItems={profileItems}
+        />
+        <main className={styles.main}>
+          <div className={styles.loadingCenter}>
+            <p>Memuat data...</p>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   return (
     <div className={`${styles.catalogPage} ${type === "saved" ? styles.savedPage : ""}`}>
@@ -167,8 +342,8 @@ const CatalogPage = ({ type }) => {
             </div>
             <h1 className={styles.visuallyHidden}>{page.title}</h1>
             <HeroBanner
-              data={page.hero}
-              onShowDetails={() => setSelectedMovie(getMovieDetails(featuredMovie))}
+              slides={page.slides}
+              onShowDetails={handleShowDetails}
             />
           </>
         ) : (
@@ -182,11 +357,16 @@ const CatalogPage = ({ type }) => {
             {storageError}
           </p>
         )}
+        {apiError && (
+          <p className={styles.storageError} role="alert">
+            {apiError}
+          </p>
+        )}
 
         {type === "saved" ? (
-          movies.length > 0 && !hasSavedListError ? (
+          savedMovies.length > 0 && !hasSavedListError ? (
             <div className={styles.grid}>
-              {movies.map((movie) => (
+              {savedMovies.map((movie) => (
                 <MovieCard
                   key={getCatalogId(movie)}
                   movie={movie}
@@ -237,6 +417,7 @@ const CatalogPage = ({ type }) => {
       {selectedMovie && (
         <MovieDetailModal
           movie={selectedMovie}
+          movies={CATALOG}
           isSaved={savedIdSet.has(getCatalogId(selectedMovie))}
           savingDisabled={Boolean(storageError)}
           storageError={storageError}
