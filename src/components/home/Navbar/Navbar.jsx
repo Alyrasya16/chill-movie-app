@@ -80,7 +80,7 @@ const Navbar = ({
           aria-haspopup="menu"
           onClick={() => setIsOpen((open) => !open)}
         >
-          <img className={styles.avatar} src={user?.avatar ?? userIcon} alt="" />
+          <img className={styles.avatar} src={user?.avatar ?? userIcon} alt="" onError={(e) => { e.target.src = userIcon; }} />
           <HomeIcon name="chevronDown" className={`${styles.chevron} ${isOpen ? styles.rotated : ""}`} />
         </button>
         {isOpen && (

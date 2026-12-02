@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, useCallback } from "react"
 import { NavLink, useNavigate } from "react-router"
 import AuthHeader from "../../components/auth/AuthHeader/AuthHeader"
 import AuthLayout from "../../components/auth/AuthLayout/AuthLayout"
@@ -6,6 +6,7 @@ import Button from "../../components/ui/Button/Button"
 import Input from "../../components/ui/Input/Input"
 import googleIcon from "../../assets/icons/google-icon.png"
 import backgroundImage from "../../assets/images/bg-register.jpg"
+import { createUser, getUsers } from "../../services/api"
 import styles from "./RegisterPage.module.css"
 
 const RegisterPage = () => {
@@ -14,17 +15,43 @@ const RegisterPage = () => {
   const [password, setPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
   const [error, setError] = useState("")
+  const [loading, setLoading] = useState(false)
 
-  const handleSubmit = (event) => {
+  const handleSubmit = useCallback(async (event) => {
     event.preventDefault()
+    setError("")
+
     if (password !== confirmPassword) {
       setError("Kata sandi dan konfirmasi kata sandi tidak sama.")
       return
     }
 
-    setError("")
-    navigate("/login")
-  }
+    setLoading(true)
+    try {
+      // Cek apakah username sudah ada
+      const response = await getUsers()
+      if (response.data && response.data.some((u) => u.username === username)) {
+        setError("Username sudah digunakan. Silakan pilih username lain.")
+        return
+      }
+
+      // Buat user baru
+      await createUser({
+        username,
+        password,
+        email: "",
+        avatar: "",
+        subscription: "inactive",
+      })
+
+      setError("")
+      navigate("/login")
+    } catch (err) {
+      setError("Gagal mendaftar. Silakan coba lagi.")
+    } finally {
+      setLoading(false)
+    }
+  }, [username, password, confirmPassword, navigate])
 
   return (
     <AuthLayout backgroundImage={backgroundImage}>
@@ -74,7 +101,9 @@ const RegisterPage = () => {
             </p>
           )}
           <div className={styles.actions}>
-            <Button type="submit">Daftar</Button>
+            <Button type="submit" disabled={loading}>
+              {loading ? "Memproses..." : "Daftar"}
+            </Button>
             <div className={styles.divider}>Atau</div>
             <Button type="button" variant="outline" icon={googleIcon}>
               Daftar dengan Google

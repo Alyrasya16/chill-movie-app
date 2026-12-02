@@ -72,20 +72,17 @@ const ProfilePage = () => {
     let mounted = true;
     const fetchUser = async () => {
       try {
-        await fetchStoreUser();
-        if (mounted) {
+        if (mounted && storeUser) {
           const user = storeUser;
-          if (user) {
-            setProfile({
-              username: user.username || DEFAULT_PROFILE.username,
-              email: user.email || DEFAULT_PROFILE.email,
-              avatar: user.avatar || DEFAULT_PROFILE.avatar,
-              subscription: user.subscription || DEFAULT_PROFILE.subscription,
-            });
-            setUsername(user.username || DEFAULT_PROFILE.username);
-            setEmail(user.email || DEFAULT_PROFILE.email);
-            setAvatar(user.avatar || DEFAULT_PROFILE.avatar);
-          }
+          setProfile({
+            username: user.username || DEFAULT_PROFILE.username,
+            email: user.email || DEFAULT_PROFILE.email,
+            avatar: user.avatar || DEFAULT_PROFILE.avatar,
+            subscription: user.subscription || DEFAULT_PROFILE.subscription,
+          });
+          setUsername(user.username || DEFAULT_PROFILE.username);
+          setEmail(user.email || DEFAULT_PROFILE.email);
+          setAvatar(user.avatar || DEFAULT_PROFILE.avatar);
           setUserError("");
         }
       } catch (error) {
@@ -102,7 +99,7 @@ const ProfilePage = () => {
     return () => {
       mounted = false;
     };
-  }, [storeUser, fetchStoreUser]);
+  }, [storeUser]);
 
   const savedMovies = movies.filter((movie) =>
     savedIdSet.has(getCatalogId(movie))
@@ -251,7 +248,7 @@ const ProfilePage = () => {
         <div className={styles.content}>
           <form className={styles.profileForm} onSubmit={handleSaveProfile}>
             <div className={styles.formHeading}>
-              <img className={styles.avatar} src={avatar} alt="Foto profil" />
+              <img className={styles.avatar} src={avatar} alt="Foto profil" onError={(e) => { e.target.src = userIcon; }} />
               <div>
                 <label className={styles.uploadButton}>
                   Ubah Foto

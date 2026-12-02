@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
+import { useSelector, useDispatch } from "react-redux";
 import Footer from "../../components/home/Footer/Footer";
 import HeroBanner from "../../components/home/HeroBanner/HeroBanner";
 import HomeIcon from "../../components/home/HomeIcon";
@@ -7,7 +8,7 @@ import MovieCard from "../../components/home/MovieCard/MovieCard";
 import MovieDetailModal from "../../components/home/MovieDetailModal/MovieDetailModal";
 import MovieRow from "../../components/home/MovieRow/MovieRow";
 import Navbar from "../../components/home/Navbar/Navbar";
-import { getMovies } from "../../services/api";
+import { fetchMovies } from "../../store/redux/moviesSlice";
 import { useSavedMovies } from "../../hooks/useSavedMovies";
 import styles from "./CatalogPage.module.css";
 
@@ -75,39 +76,35 @@ const getCatalogId = (movie) => {
 
 const CatalogPage = ({ type }) => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const [selectedMovie, setSelectedMovie] = useState(null);
   const [selectedGenre, setSelectedGenre] = useState("");
   const [isGenreMenuOpen, setIsGenreMenuOpen] = useState(false);
-  const [movies, setMovies] = useState([]);
   const [apiError, setApiError] = useState("");
   const [loading, setLoading] = useState(true);
   const { savedIds, storageError, toggleSaved } = useSavedMovies();
   const savedIdSet = useMemo(() => new Set(savedIds), [savedIds]);
 
+  // Ambil data film dari Redux store menggunakan useSelector
+  const moviesFromRedux = useSelector((state) => state.movies.items);
+  const reduxLoading = useSelector((state) => state.movies.loading);
+  const reduxError = useSelector((state) => state.movies.error);
+
   useEffect(() => {
-    let mounted = true;
-    const fetchMovies = async () => {
-      try {
-        const response = await getMovies();
-        if (mounted) {
-          setMovies(response.data || []);
-          setApiError("");
-        }
-      } catch (error) {
-        if (mounted) {
-          setApiError(error.message || "Gagal memuat data film.");
-        }
-      } finally {
-        if (mounted) {
-          setLoading(false);
-        }
-      }
-    };
-    fetchMovies();
-    return () => {
-      mounted = false;
-    };
-  }, []);
+    dispatch(fetchMovies());
+  }, [dispatch]);
+
+  // Sinkronkan error dari Redux ke local state untuk ditampilkan di UI
+  useEffect(() => {
+    if (reduxError) {
+      setApiError(reduxError);
+    }
+  }, [reduxError]);
+
+  // Sinkronkan loading state
+  useEffect(() => {
+    setLoading(reduxLoading);
+  }, [reduxLoading]);
 
   const SERIES_IDS = useMemo(
     () => new Set([
@@ -125,6 +122,7 @@ const CatalogPage = ({ type }) => {
   );
 
   const catalogData = useMemo(() => {
+    const movies = moviesFromRedux || [];
     if (!movies || movies.length === 0) {
       return { CATALOG: [], SERIES: [], FILMS: [] };
     }
@@ -145,11 +143,24 @@ const CatalogPage = ({ type }) => {
     const FILMS = CATALOG.filter((m) => m.type === "film");
 
     return { CATALOG, SERIES, FILMS };
-  }, [movies, SERIES_IDS]);
+  }, [moviesFromRedux, SERIES_IDS]);
 
   const { CATALOG = [], SERIES = [], FILMS = [] } = catalogData;
 
-  if (!loading && CATALOG.length === 0 && type !== "saved") {
+  const filteredMovies = useMemo(() => {
+    let result = CATALOG;
+    if (type === "series") {
+      result = SERIES;
+    } else if (type === "film") {
+      result = FILMS;
+    }
+    if (selectedGenre) {
+      result = filterMoviesByGenre(result, selectedGenre);
+    }
+    return result;
+  }, [CATALOG, SERIES, FILMS, type, selectedGenre]);
+
+  if (!loading && CATALOG.length === 0 && type !== "saved" && !reduxLoading) {
     return (
       <div className={`${styles.catalogPage} ${type === "saved" ? styles.savedPage : ""}`}>
         <Navbar
@@ -268,7 +279,7 @@ const CatalogPage = ({ type }) => {
         }))
       : [];
 
-  if (loading) {
+  if (loading || reduxLoading) {
     return (
       <div className={`${styles.catalogPage} ${type === "saved" ? styles.savedPage : ""}`}>
         <Navbar

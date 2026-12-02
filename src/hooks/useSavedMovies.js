@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+﻿import { useState, useEffect, useCallback } from "react";
 import { getSavedMovies, createSavedMovie, deleteSavedMovie } from "../services/api";
 
 const getErrorMessage = (error) =>
@@ -7,9 +7,11 @@ const getErrorMessage = (error) =>
     : "Daftar Saya tidak dapat diakses.";
 
 export const useSavedMovies = () => {
-  const [savedIds, setSavedIds] = useState([]);
+  const [savedItems, setSavedItems] = useState([]);
   const [storageError, setStorageError] = useState("");
   const [loading, setLoading] = useState(true);
+
+  const savedIds = savedItems.map((item) => item.movieId);
 
   useEffect(() => {
     let mounted = true;
@@ -17,7 +19,7 @@ export const useSavedMovies = () => {
       try {
         const response = await getSavedMovies();
         if (mounted) {
-          setSavedIds(response.data.map((item) => item.movieId));
+          setSavedItems(response.data || []);
           setStorageError("");
         }
       } catch (error) {
@@ -36,7 +38,7 @@ export const useSavedMovies = () => {
     };
   }, []);
 
-  const toggleSaved = useCallback(async (id) => {
+  const toggleSaved = useCallback(async (id, title) => {
     if (typeof id !== "string" || id.length === 0) {
       setStorageError("Judul tidak dapat ditambahkan ke Daftar Saya.");
       return false;
@@ -46,19 +48,15 @@ export const useSavedMovies = () => {
 
     try {
       if (isSaved) {
-        // Cari id saved-movies dari database berdasarkan movieId
-        // Karena deleteSavedMovie butuh id dari resource saved-movies, 
-        // kita butuh mapping. Untuk sekarang kita asumsi id saved-movies = movieId
-        // atau kita fetch dulu untuk mendapatkan id yang benar.
-        const response = await getSavedMovies();
-        const savedItem = response.data.find((item) => item.movieId === id);
+        const savedItem = savedItems.find((item) => item.movieId === id);
         if (savedItem && savedItem.id) {
           await deleteSavedMovie(savedItem.id);
         }
-        setSavedIds((prev) => prev.filter((savedId) => savedId !== id));
+        setSavedItems((prev) => prev.filter((item) => item.movieId !== id));
       } else {
-        await createSavedMovie({ movieId: id, movieTitle: id });
-        setSavedIds((prev) => [...prev, id]);
+        await createSavedMovie({ movieId: id, movieTitle: title || id });
+        const response = await getSavedMovies();
+        setSavedItems(response.data || []);
       }
       setStorageError("");
       return true;
@@ -66,9 +64,10 @@ export const useSavedMovies = () => {
       setStorageError(getErrorMessage(error));
       return false;
     }
-  }, [savedIds]);
+  }, [savedItems, savedIds]);
 
   return {
+    savedItems,
     savedIds,
     storageError,
     loading,

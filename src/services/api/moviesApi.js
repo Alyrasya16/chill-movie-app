@@ -13,14 +13,6 @@ export const getMovies = async () => {
   return { data };
 };
 
-export const getMovieById = async (id) => {
-  const response = await api.get(`/${MOVIES_PATH}/${id}.json`);
-  if (response.data !== null) {
-    return { data: { id, ...response.data } };
-  }
-  return { data: null };
-};
-
 export const createMovie = async (data) => {
   const response = await api.post(`/${MOVIES_PATH}.json`, data);
   // Respons POST RTDB: { name: "<id_dibuat_firebase>" }
